@@ -29,6 +29,8 @@ zcta_to_fips <- zcta_to_fips %>%
     .by = zcta2010ge
   )  
 
+length(unique(zcta_to_fips$zcta2010ge)) # 32990 unique Zip Codes
+
 # first 5 digits of blk1990ge gives the county FIP code
 
 zcta_to_fips <- zcta_to_fips %>%
@@ -42,11 +44,19 @@ zcta_to_fips <- zcta_to_fips %>%
 fips_to_cz <- fips_to_cz %>%
   rename(FIPS = c("County FIPS Code"))
 
-zipfipcz_crosswalk <- merge(fips_to_cz, zcta_to_fips, by = "FIPS", all = FALSE, all.x = FALSE, all.y = TRUE)
+zipfipcz_crosswalk <- merge(fips_to_cz, zcta_to_fips, by = "FIPS", all = TRUE)
 
 zipfipcz_crosswalk <- zipfipcz_crosswalk %>%
   relocate(ZCTA, .before = 3) %>%
   select(-CZ80)
+
+length(unique(zipfipcz_crosswalk$FIPS)) # 3141 unique county FIPS codes
+length(unique(zipfipcz_crosswalk$CZ90)) # 741 unique CZ codes
+sum(is.na(zipfipcz_crosswalk$ZCTA)) # 101 CZ codes without a ZIP code 
+
+# current decision -> drop CZ with missing zip codes
+
+zipfipcz_crosswalk <- zipfipcz_crosswalk[!is.na(zipfipcz_crosswalk[,"ZCTA"]),]
 
 ### Export ----
 
