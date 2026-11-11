@@ -4,4 +4,4 @@
 .Ruserdata
 /input/
 /output/
-.Rproj
+*.Rproj
