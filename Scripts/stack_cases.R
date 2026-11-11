@@ -18,10 +18,12 @@ output_dir <- config$paths$output_dir
 path1 <- file.path(input_dir, "c_case.csv")
 path2 <- file.path(input_dir, "c_master.csv")
 path3 <- file.path(input_dir, "stateabrv_to_fips")
+path4 <- file.path(input_dir, "2022-NAICS-to-SIC-Crosswalk.xlsx")
 
 cats <- read_csv(path1, col_names = TRUE)
 chips <- read_csv(path2, col_names = TRUE)
 state_to_fips <- read.csv(path3, sep="")
+dic <- read_excel(path4)
 
 ### Clean Data ----
 
@@ -43,6 +45,15 @@ cats <- cats %>%
 View(chips[chips$close_date >= as.Date("1999-01-01"),])
 check <- merge(chips, cats, by = "case_number", all = FALSE) # 0 matching observations -> good to stack
 
+# there are two CHIPS cases with COUNTY = str instead of number
+
+CHIPS_check <- chips %>%
+  filter(is.na(suppressWarnings(as.numeric(as.character(county)))) & !is.na(county) | 
+           is.na(suppressWarnings(as.numeric(as.character(state)))) & !is.na(state)  ) # drop these cases
+
+chips <- chips %>%
+  filter(suppressWarnings(!is.na(as.numeric(county))))
+
 # Filter for CA, Take necessary columns
 
 CA_cats <- cats %>% 
@@ -56,8 +67,10 @@ CA_cats <- cats %>%
     ) %>%
   left_join(state_to_fips, by = "state") %>% # Generate FIPS county Codes
   mutate(
+    SIC_code = NA,
+    state = str_pad(stateFIPS, width = 2, side = "left", pad = "0"),
     county = str_pad(county, width = 3, side = "left", pad = "0"),
-    FIPS = paste0(stateFIPS, county),
+    FIPS = paste0(state, county),
     ZCTA = substr(as.character(ZCTA), 1, 5)
     ) %>%
   select(-stateFIPS)
@@ -76,9 +89,33 @@ CA_chips <- chips %>%
   ) %>%
   mutate(
     ZCTA = NA,
+    naics_code = NA,
+    county = str_pad(county, width = 3, side = "left", pad = "0"),
+    state = str_pad(state, width = 2, side = "left", pad = "0"),
     FIPS = paste0(state, county)
          ) # Generate FIPS county Codes
 
+# Sanity Check: How many NA geographic entries?
 
+sum(stringr::str_detect(CA_cats$FIPS, "NA"), na.rm = TRUE)
+sum(stringr::str_detect(CA_chips$FIPS, "NA"), na.rm = TRUE)
 
+# we can remove entries that have no FIPS AND is missing ZCTA
+CA_cats <- CA_cats %>%
+  filter(!(stringr::str_detect(CA_cats$FIPS, "NA") & is.na(ZCTA)))
+
+# Stack and clean
+
+master_case <- bind_rows(CA_cats, CA_chips)
+
+master_case <- master_case %>%
+  relocate(ZCTA, FIPS, .after = case_number) %>%
+  arrange(date_filed)
+
+#TODO: Check dic : naics -> sic code crosswalk
+
+# Export
+
+output_csv_path <- file.path(output_dir, "stacked_cases.csv")
+fwrite(master_case, output_csv_path)
 
