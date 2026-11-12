@@ -4,4 +4,9 @@ paths:
   input_dir: "../input"
   output_dir: "../output"
 
+parameters:
+  lead_93: 5
+  lead_07: 5
+  start: 1993-01-01
+  end: 2007-12-31
   

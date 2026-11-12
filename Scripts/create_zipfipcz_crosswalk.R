@@ -62,3 +62,4 @@ zipfipcz_crosswalk <- zipfipcz_crosswalk[!is.na(zipfipcz_crosswalk[,"ZCTA"]),]
 
 output_csv_path <- file.path(output_dir, "zipfipcz_crosswalk.csv")
 fwrite(zipfipcz_crosswalk, output_csv_path)
+
