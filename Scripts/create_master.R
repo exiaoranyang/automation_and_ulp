@@ -3,7 +3,8 @@
 library(rstudioapi)
 
 if (!require("pacman")) install.packages("pacman", repos = "http://cran.us.r-project.org"); library(pacman);
-pacman::p_load(yaml, here, dplyr, tidyr, readr, stringr, lubridate, openxlsx, data.table, purrr, tidyverse, readxl, haven)
+pacman::p_load(yaml, here, dplyr, tidyr, readr, stringr, lubridate, openxlsx, 
+               data.table, purrr, tidyverse, readxl, haven, ggplot2, sf, wesanderson)
 
 if (interactive()) {
   setwd(dirname(rstudioapi::getActiveDocumentContext()$path))
@@ -67,13 +68,55 @@ end = config$parameters$end
 
 ccz_before <- ccz_drop %>%
   filter(date_filed >= as.Date(start)-years(before) & date_filed <= as.Date(start))
+
 ccz_after <- ccz_drop %>%
   filter(date_filed >= as.Date(end)-years(after) & date_filed <= as.Date(end))
 
 summary_before <- ccz_before %>%
   group_by(CZ90) %>%
-  summarise(total_count = n(), mode_naics = get_mode(naics_code), avg_emp = mean(num_employees, na.rm=TRUE))
+  summarise(ccases = n(), mode_naics = get_mode(naics_code), avg_emp = mean(num_employees, na.rm=TRUE)) %>%
+  rename(czone = CZ90)
 
 summary_after <- ccz_after %>%
   group_by(CZ90) %>%
-  summarise(total_count = n(), mode_naics = get_mode(naics_code), avg_emp = mean(num_employees, na.rm=TRUE))
+  summarise(ccases = n(), mode_naics = get_mode(naics_code), avg_emp = mean(num_employees, na.rm=TRUE)) %>%
+  rename(czone = CZ90)
+
+### Export step 1 ----
+
+output_path1 <- file.path(output_dir, "cz_cases_before.csv")
+output_path2 <- file.path(output_dir, "cz_cases_after.csv")
+fwrite(summary_before, output_path1)
+fwrite(summary_after, output_path2)
+
+### merge AR2019 data
+
+covariates <- covariates %>%
+  mutate(
+    czone = str_pad(czone, width = 5, side = "left", pad = "0")
+    )
+
+czone_exposure <- czone_exposure %>%
+  mutate(
+    czone = str_pad(czone, width = 5, side = "left", pad = "0")
+  )
+
+cases_before <- covariates %>%
+  left_join(summary_before, by = "czone") %>%
+  replace_na(list(ccases = 0)) %>%
+  mutate(
+    case_p1000 = ccases / (ipums_pop_1990/1000)
+      )
+
+cases_after <- covariates %>%
+  left_join(summary_after, by = "czone") %>%
+  replace_na(list(ccases = 0)) %>%
+  mutate(
+    case_p1000 = ccases / (ipums_pop_1990/1000)
+  )
+
+output_path3 <- file.path(output_dir, "merged_before.csv")
+output_path4 <- file.path(output_dir, "merged_after.csv")
+fwrite(cases_before, output_path3)
+fwrite(cases_after, output_path4)
+
