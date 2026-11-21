@@ -16,6 +16,11 @@ source('../R/functions.R')
 
 config <- yaml::read_yaml("../config.yaml")
 
+before = config$parameters$lead_93
+after = config$parameters$lead_07
+start = config$parameters$start
+end = config$parameters$end
+
 input_dir <- config$paths$input_dir
 output_dir <- config$paths$output_dir
 path1 <- file.path(output_dir, "zipfipcz_crosswalk.csv")
@@ -41,7 +46,7 @@ sub2 <- cases %>%
 
 sub1 <- sub1 %>%
   left_join(crosswalk %>%
-              select(ZCTA, FIPS, CZ90, `County Name`), by = "ZCTA")
+              select(ZCTA, FIPS, CZ90, `County Name`), by = "ZCTA", multiple = "first")
 
 sub2 <- sub2 %>%
   left_join(crosswalk %>%
@@ -56,15 +61,37 @@ sum(is.na(cases_cz$CZ90)) / length(cases_cz$case_number) # 22.22% of our data
 
 sum((as.numeric(substr(as.character(cases_cz$FIPS), 1, 2)) > 56)*1,na.rm = TRUE) # 3942 are outside of the 50 states + DC
 
+# exploration -> what is causing us to lose information
+
+sum(is.na(cases_cz$CZ90) & is.na(cases_cz$FIPS))
+sum(is.na(cases_cz$CZ90) & is.na(cases_cz$ZCTA) & is.na(cases_cz$FIPS)) # ZCTA should cover if there are missing FIPS
+
+# primary problem is that FIPS codes are not being matched
+
+unmatched <- cases_cz %>% filter(is.na(CZ90)) # 31 are because zip code is not matching
+
+unmatched %>%
+  count(FIPS, sort = TRUE) %>%
+  mutate(share = n / sum(n), cum_share = cumsum(share)) %>%
+  head # top is 04037, cases in 1968 -> which was San Diego, CA. Now 04037 does not exist
+
+sum(unmatched$date_filed <= as.Date(start)-years(before)) # 42092 of these cases are before our timeline
+
+unmatched2 <- unmatched %>%
+  filter(date_filed >= as.Date(start)-years(before)) %>%
+  filter(date_filed <= as.Date(end))
+
+unmatched2 %>%
+  count(FIPS, sort = TRUE) %>%
+  mutate(share = n / sum(n), cum_share = cumsum(share)) %>%
+  head  
+
 ccz_drop <- cases_cz[!is.na(cases_cz[,"CZ90"]),] # for now, drop these cases
+
+output_pathunmatched <- file.path(output_dir, "unmatched.csv")
+fwrite(unmatched, output_pathunmatched)
   
 ### create summary statistics ----
-
-before = config$parameters$lead_93
-after = config$parameters$lead_07
-start = config$parameters$start
-end = config$parameters$end
-
 
 ccz_before <- ccz_drop %>%
   filter(date_filed >= as.Date(start)-years(before) & date_filed <= as.Date(start))

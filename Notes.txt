@@ -1,0 +1,23 @@
+Consider levels -> where they start and end
+
+what OVB are we running into?
+- differences in laws,
+- norms,
+- industry
+
+The cross section is a little broad -> what must I add in as controls? 
+- My data does have a time dimension
+- lets see if I can use it!
+
+Controls could fix it up -> spring activity, but put it in the presentation / paper to show that you are thinking about it
+
+maybe have a regression in December! make sure I understand the output. You can talk to Prof. about it
+
+Send in slides before hand -> maybe a practice run beforehand as well!
+
+If i use the instrument -> scary, justify it. What was wrong with the original regressor, and how does the instrument fix it? 
+
+**priority** figure out the missing data!!! it can be a slide or in the paper. -> how does the sample size changes 
+**and summary statistics**
+
+presentation -> face head on the issues the of identification -> recognize that you understand the weaknesses. 
