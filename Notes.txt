@@ -18,6 +18,8 @@ Send in slides before hand -> maybe a practice run beforehand as well!
 If i use the instrument -> scary, justify it. What was wrong with the original regressor, and how does the instrument fix it? 
 
 **priority** figure out the missing data!!! it can be a slide or in the paper. -> how does the sample size changes 
+** ALSO ** check if missing data is commonly from one state or more universally distributed
+
 **and summary statistics**
 
 presentation -> face head on the issues the of identification -> recognize that you understand the weaknesses. 

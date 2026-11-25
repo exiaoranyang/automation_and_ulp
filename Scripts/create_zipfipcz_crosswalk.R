@@ -53,6 +53,7 @@ zipfipcz_crosswalk <- zipfipcz_crosswalk %>%
 length(unique(zipfipcz_crosswalk$FIPS)) # 3141 unique county FIPS codes
 length(unique(zipfipcz_crosswalk$CZ90)) # 741 unique CZ codes
 sum(is.na(zipfipcz_crosswalk$ZCTA)) # 101 CZ codes without a ZIP code 
+sum(is.na(zipfipcz_crosswalk$FIPS))
 
 # current decision -> drop CZ with missing zip codes
 

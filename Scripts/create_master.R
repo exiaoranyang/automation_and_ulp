@@ -145,5 +145,5 @@ cases_after <- covariates %>%
 output_path3 <- file.path(output_dir, "merged_before.csv")
 output_path4 <- file.path(output_dir, "merged_after.csv")
 fwrite(cases_before, output_path3)
-fwrite(cases_after, output_path4)
+fwrite(cases_after, output_path4) 
 
