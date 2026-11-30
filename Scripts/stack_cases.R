@@ -19,11 +19,15 @@ path1 <- file.path(input_dir, "c_case.csv")
 path2 <- file.path(input_dir, "c_master.csv")
 path3 <- file.path(input_dir, "stateabrv_to_fips")
 path4 <- file.path(input_dir, "2022-NAICS-to-SIC-Crosswalk.xlsx")
+path5 <- file.path(input_dir, "l_county_matched.csv")
+path6 <- file.path(output_dir, "zipfipcz_crosswalk.csv")
 
 cats <- read_csv(path1, col_names = TRUE)
 chips <- read_csv(path2, col_names = TRUE)
 state_to_fips <- read.csv(path3, sep="")
 dic <- read_excel(path4)
+chip_county <- read_csv(path5, col_names = TRUE)
+crosswalk <- read_csv(path6, col_names = TRUE)
 
 ### Clean Data ----
 
@@ -90,23 +94,57 @@ CA_chips <- chips %>%
   mutate(
     ZCTA = NA,
     naics_code = NA,
-    county = str_pad(county, width = 3, side = "left", pad = "0"),
-    state = str_pad(state, width = 2, side = "left", pad = "0"),
-    FIPS = paste0(state, county)
+    state = as.numeric(state),
+    county = as.numeric(county)
          ) # Generate FIPS county Codes
 
-# Sanity Check: How many NA geographic entries?
+# merge for chips county, then adjust to FIPS code
+
+CA_chips_FIPS <- CA_chips %>%
+  left_join(chip_county %>%
+              select(numeric_state_code, county_number, county_name, alpha_state_code), 
+            by = join_by(state == numeric_state_code, county == county_number)
+            , multiple = "first")
+
+all(str_detect(crosswalk$`County Name`, "County"))
+
+crosswalk <- crosswalk %>%
+  distinct(FIPS, .keep_all = TRUE) %>%
+  mutate(
+    county_name = str_to_upper(`County Name`),
+    county_name = str_remove_all(county_name, "\\b(PARISH|COUNTY|BOROUGH|CITY|CENSUS AREA)\\b|[.]"),
+    county_name = str_squish(county_name),
+    stateFIPS = as.integer(substr(FIPS, 1, 2))
+  )
+  
+
+CA_chips_FIPS <- CA_chips_FIPS %>%
+  filter(!is.na(county_name)) %>%
+  left_join(state_to_fips, by = join_by(alpha_state_code == state)) %>%
+  left_join(crosswalk %>% 
+            select(FIPS, stateFIPS, county_name), by = join_by(stateFIPS, county_name), multiple = "first")
+
+na.check <- CA_chips_FIPS %>%
+  filter(is.na(FIPS)) %>%
+  distinct(county_name, .keep_all = TRUE) # check and make manual adjustments
+
+### Sanity Check: How many NA geographic entries? ----
 
 sum(stringr::str_detect(CA_cats$FIPS, "NA"), na.rm = TRUE)
-sum(stringr::str_detect(CA_chips$FIPS, "NA"), na.rm = TRUE)
+sum(is.na(CA_chips_FIPS$FIPS))
 
 # we can remove entries that have no FIPS AND is missing ZCTA
 CA_cats <- CA_cats %>%
-  filter(!(stringr::str_detect(CA_cats$FIPS, "NA") & is.na(ZCTA)))
+  filter(!(stringr::str_detect(CA_cats$FIPS, "NA") & is.na(ZCTA))) %>%
+  mutate(state = as.numeric(state),
+         county = as.numeric(county))
+CA_chips_FIPS <- CA_chips_FIPS %>%
+  filter(!is.na(FIPS)) %>%
+  select(-c(county_name, alpha_state_code, stateFIPS))
 
 # Stack and clean
 
-master_case <- bind_rows(CA_cats, CA_chips)
+master_case <- bind_rows(CA_cats, CA_chips_FIPS)
 
 master_case <- master_case %>%
   relocate(ZCTA, FIPS, .after = case_number) %>%

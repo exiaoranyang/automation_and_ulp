@@ -88,6 +88,10 @@ unmatched2 %>%
 
 ccz_drop <- cases_cz[!is.na(cases_cz[,"CZ90"]),] # for now, drop these cases
 
+summary <- unmatched %>% 
+  group_by(state) %>% 
+  summarise(n = n())
+
 output_pathunmatched <- file.path(output_dir, "unmatched.csv")
 fwrite(unmatched, output_pathunmatched)
   

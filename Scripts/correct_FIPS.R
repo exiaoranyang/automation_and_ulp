@@ -82,3 +82,43 @@ entity_county <- changes_00_10 %>%
   filter(!is.na(county_fips)) %>%
   distinct(state, entity_code, county_fips)
 entity_county %>% count(state, entity_code) %>% filter(n > 1)
+
+changes_00_10 <- changes_00_10 %>%
+  mutate(
+    desc = description_of_change,
+    old_a = str_match(desc, "(?i)from (?:FIPS Code )?(\\d{3,5}) to (\\d{3,5})")[, 2],
+    new_a = str_match(desc, "(?i)from (?:FIPS Code )?(\\d{3,5}) to (\\d{3,5})")[, 3],
+    old_b = str_match(desc, "(?i)changed from FIPS Code (\\d{3,5})")[, 2],
+    new_b = str_match(desc, "(?i)changed to FIPS Code (\\d{3,5})")[, 2],
+    old_code = coalesce(old_a, old_b),
+    new_code = coalesce(new_a, new_b)
+  )
+
+# pair
+
+changes_00_10 <- changes_00_10 %>%
+  mutate(name_clean = str_squish(str_remove(entity_name, "\\s*\\([^()]*\\)\\s*$")),
+         is_from = !is.na(old_b) & is.na(new_b),
+         is_to   = !is.na(new_b) & is.na(old_b))
+
+pairs <- inner_join(
+  changes_00_10 %>% filter(is_from) %>% select(state, eff = effective_date, name_clean, old_code = old_b),
+  changes_00_10 %>% filter(is_to)   %>% select(state, eff = effective_date, name_clean, new_code = new_b),
+  by = c("state", "eff", "name_clean"))
+
+# rows that failed to pair
+anti_join(changes_00_10 %>% filter(is_from | is_to) %>% distinct(state, effective_date, name_clean),
+          pairs %>% distinct(state, eff, name_clean) %>% rename(effective_date = eff),
+          by = c("state", "effective_date", "name_clean"))
+
+recodes <- bind_rows(
+  changes_00_10 %>% filter(!is.na(old_code), !is.na(new_code)) %>% select(state, old_code, new_code, effective_date),
+  pairs %>% rename(effective_date = eff) %>% select(state, old_code, new_code, effective_date)
+) %>% distinct()
+
+recodes <- recodes %>%
+  left_join(entity_county %>% rename(old_county = county_fips), by = c("state", "old_code" = "entity_code")) %>%
+  left_join(entity_county %>% rename(new_county = county_fips), by = c("state", "new_code" = "entity_code"))
+
+# the important ones: a place whose county differs before and after
+recodes %>% filter(!is.na(old_county), !is.na(new_county), old_county != new_county)
