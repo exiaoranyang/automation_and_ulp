@@ -56,10 +56,10 @@ cases_cz <- bind_rows(sub1, sub2)
 
 ### Sanity Checks ----
 
-sum(is.na(cases_cz$CZ90)) # we lose 137876
-sum(is.na(cases_cz$CZ90)) / length(cases_cz$case_number) # 22.22% of our data
+sum(is.na(cases_cz$CZ90)) # we lose 6327
+sum(is.na(cases_cz$CZ90)) / length(cases_cz$case_number) # 1% of our data
 
-sum((as.numeric(substr(as.character(cases_cz$FIPS), 1, 2)) > 56)*1,na.rm = TRUE) # 3942 are outside of the 50 states + DC
+sum((as.numeric(substr(as.character(cases_cz$FIPS), 1, 2)) > 56)*1,na.rm = TRUE) # 3821 are outside of the 50 states + DC
 
 # exploration -> what is causing us to lose information
 
