@@ -25,7 +25,7 @@ input_dir <- config$paths$input_dir
 output_dir <- config$paths$output_dir
 path1 <- file.path(output_dir, "zipfipcz_crosswalk.csv")
 path2 <- file.path(input_dir, "ar2019/czones_exposure_longdif.dta")
-path3 <- file.path(input_dir, "ar2019/covariates_1990.dta")
+path3 <- file.path(input_dir, "ar2019/covariates_2000.dta")
 path4 <- file.path(output_dir, "stacked_cases.csv")
 
 crosswalk <- read_csv(path1, col_names = TRUE)
@@ -134,17 +134,11 @@ czone_exposure <- czone_exposure %>%
 
 cases_before <- covariates %>%
   left_join(summary_before, by = "czone") %>%
-  replace_na(list(ccases = 0)) %>%
-  mutate(
-    case_p1000 = ccases / (ipums_pop_1990/1000)
-      )
+  replace_na(list(ccases = 0)) 
 
 cases_after <- covariates %>%
   left_join(summary_after, by = "czone") %>%
-  replace_na(list(ccases = 0)) %>%
-  mutate(
-    case_p1000 = ccases / (ipums_pop_1990/1000)
-  )
+  replace_na(list(ccases = 0)) 
 
 output_path3 <- file.path(output_dir, "merged_before.csv")
 output_path4 <- file.path(output_dir, "merged_after.csv")

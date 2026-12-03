@@ -23,7 +23,7 @@ path2 <- file.path(output_dir, "merged_before.csv")
 path3 <- file.path(output_dir, "merged_after.csv")
 path4 <- file.path(input_dir, "geo_cz1990/cz1990_coords.dta")
 path5 <- file.path(input_dir, "geo_cz1990/cz1990_database.dta")
-path6 <- file.path(input_dir, "ar2019/covariates_1990.dta")
+path6 <- file.path(input_dir, "ar2019/covariates_2000.dta")
 
 arcov <- read_dta(path6)
 czone_exposure <- read_dta(path1)
@@ -58,15 +58,15 @@ cz_sf <- coords %>%
   rename(czone = cz)
 
 cz_map <- cz_sf %>%
-  left_join(covariates_before %>%
-              select(czone, case_p1000), by = "czone") %>%
-  left_join(covariates_after %>%
-              select(czone, case_p1000), by = "czone") %>%
-  mutate(diffcase = log1p(case_p1000.y) - log1p(case_p1000.x))
+  inner_join(covariates_before %>%
+              select(czone, ccases), by = "czone") %>%
+  inner_join(covariates_after %>%
+              select(czone, ccases), by = "czone") %>%
+  mutate(diffcase = log1p(ccases.y) - log1p(ccases.x))
 
 cz_expo <- cz_sf %>%
-  left_join(czone_exposure %>%
-              select(czone, expof_b80_euro5_qo93_07), by = "czone")
+  inner_join(czone_exposure %>%
+              select(czone, expof_us_adj04_07), by = "czone")
 
 # generate
 
@@ -74,9 +74,9 @@ p1 <- ggplot(cz_map) +
   geom_sf(aes(fill = diffcase)) +
   scale_fill_gradientn(
     colours = c("#b2182b", "#f4a582", "#f7f7f7", "#92c5de", "#2166ac"),
-    values = scales::rescale(c(-2, -0.5, 0, 0.25, 0.5)),
-    limits = c(-2, 0.5),
-    breaks = c(-2, -0.5, 0, 0.5),
+    values = scales::rescale(c(-3, -1.5, 0, 1, 2.5)),
+    limits = c(-3, 2.5),
+    breaks = c(-3, 0, 2.5),
     name = "Log Difference ULP Cases"
   ) +
   theme_minimal()
@@ -86,12 +86,12 @@ print(p1)
 dev.off()
 
 p2 <- ggplot(cz_expo) +
-  geom_sf(aes(fill = expof_b80_euro5_qo93_07)) +
+  geom_sf(aes(fill = expof_us_adj04_07)) +
   scale_fill_gradientn(
     colours = c("#b2182b", "#f4a582", "#f7f7f7", "#92c5de", "#2166ac"),
-    values = scales::rescale(c(0, 0.7, 1.3, 3, 7)),
-    limits = c(0, 7),
-    breaks = c(0, 0.7, 1.3, 7),
+    values = scales::rescale(c(0, 0.1, 0.24, 0.5, 2.75)),
+    limits = c(0, 2.75),
+    breaks = c(0, 0.24, 2.75),
     name = "Automation Exposure"
   ) +
   theme_minimal()
@@ -106,63 +106,62 @@ ld <- czone_exposure %>%
   left_join(arcov %>%
               select(-c(statefip, state, region, division, name_czone)), by = "czone") %>%
   left_join(cz_map %>% 
-              select(czone, case_p1000.x, diffcase), by = "czone") %>%
+              select(czone, ccases.x, diffcase), by = "czone") %>%
   rename(
     exposure_robots = expof_us_adj04_07,
     exposure_robots.iv = expof_euro5_qo93_07,
-    base_ulp = case_p1000.x,
+    base_ulp = ccases.x,
     d_ulp = diffcase
          )
 
 # Control sets
-demographics   <- c("ipums_female_1990", "ipums_somecollege_1990", "ipums_college_1990", "ipums_masters_1990",
-                    "ipums_black_1990", "ipums_asian_1990",
-                    "ipums_hispanic_1990", "ipums_orace_1990", "ipums_above65_1990")
-industry_shares <- c("ind_share_manufacturing_1990", "ind_share_manufacturing_f_1990", "ind_share_light_manuf_1990")
+demographics   <- c("ipums_female_2000", "ipums_somecollege_2000", "ipums_college_2000", "ipums_masters_2000",
+                    "ipums_black_2000", "ipums_asian_2000",
+                    "ipums_hispanic_2000", "ipums_orace_2000", "ipums_above65_2000")
+industry_shares <- c("ind_share_manufacturing_2000", "ind_share_manufacturing_f_2000", "ind_share_light_manuf_2000")
 other_shocks   <- c("chinashock_iv_90_07", "expo_share_occ_routine_1990")
 
 m1_ld <- feols(
   make_fml("d_ulp", "exposure_robots",
-           c("base_ulp", demographics),
-           fe = "division"),                 # region fixed effects
+           fe = "division"),                 # No controls, just weight by population, FE by region, cluster by state
   data    = ld,
-  weights = ~ ipums_pop_1990,
+  weights = ~ ipums_pop_2000,
   cluster = ~ statefip
 )
 
 m2_ld <- feols(
-  make_fml("d_ulp", "exposure_robots.iv",
-           c("base_ulp", demographics),
-           fe = "division"),                 # region fixed effects
+  make_fml("d_ulp", "exposure_robots",
+           c("base_ulp"),
+           fe = "division"),                 # With base_ulp control
   data    = ld,
-  weights = ~ ipums_pop_1990,
+  weights = ~ ipums_pop_2000,
   cluster = ~ statefip
 )
 
 m3_ld <- feols(
   make_fml("d_ulp", "exposure_robots",
-           c("base_ulp", demographics, industry_shares, other_shocks),
-           fe = "division"),                 # region fixed effects
+           c("base_ulp", demographics),
+           fe = "division"),                 # with demographic fixed effects
   data    = ld,
-  weights = ~ ipums_pop_1990,
+  weights = ~ ipums_pop_2000,
   cluster = ~ statefip
 )
 
 m4_ld <- feols(
-  make_fml("d_ulp", "exposure_robots.iv",
-           c("base_ulp", demographics, industry_shares, other_shocks),
-           fe = "division"),                 # region fixed effects
+  make_fml("d_ulp", "exposure_robots",
+           c("base_ulp", demographics, industry_shares),
+           fe = "division"),                 # with demo and industry FE
   data    = ld,
-  weights = ~ ipums_pop_1990,
+  weights = ~ ipums_pop_2000,
   cluster = ~ statefip
 )
 
 etable(m1_ld, m2_ld, m3_ld, m4_ld,
        group = list(
-         "Demographic controls" = "ipums_female_1990|ipums_somecollege_1990|
-         |ipums_college_1990|ipums_masters_1990|ipums_black_1990|ipums_asian_1990|
-         |ipums_hispanic_1990|ipums_orace_1990|ipums_above65_1990",
-         "Industry Controls" = "ind_share_manufacturing_1990|ind_share_manufacturing_f_1990|ind_share_light_manuf_1990"
+         "Demographic controls" = "ipums_female_2000|ipums_somecollege_2000|
+         |ipums_college_2000|ipums_masters_2000|ipums_black_2000|ipums_asian_2000|
+         |ipums_hispanic_2000|ipums_orace_2000|ipums_above65_2000",
+         "Industry Controls" = "ind_share_manufacturing_2000|ind_share_manufacturing_f_2000|ind_share_light_manuf_2000"
          ),
        file = "regression_table.tex", 
        replace = TRUE)
@@ -170,8 +169,8 @@ etable(m1_ld, m2_ld, m3_ld, m4_ld,
 ### create summary statistics ----
 
 sum <- as.data.frame(psych::describe(ld[, 
-        c("d_ulp", "base_ulp", "exposure_robots","exposure_robots.iv",industry_shares)]))[,
-                              c("n", "mean", "sd", "median","max","min","range","skew","kurtosis")]
+        c("d_ulp", "base_ulp", "exposure_robots")]))[,
+                              c("n", "mean", "sd", "median","max","min")]
 
 tex_code <- kable(
   sum,
